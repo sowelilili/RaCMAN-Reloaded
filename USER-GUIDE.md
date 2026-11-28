@@ -78,7 +78,7 @@ RPCS3 accepts one IPC client at a time. If another program holds the port, the c
 
 ## Planet loads
 
-The boxes beside **Load planet** are the resets your game's planet load can make, as your console says: **Reset level flags** clears the planet's level flags, and **Reset special bolts** takes back its special bolts as you load it. RaC1 (gold bolts), RaC2 (platinum bolts), UYA (titanium bolts) and ToD (gold bolts) have both; Deadlocked has neither. Every planet load RaCMAN starts, and **Load set-aside**, has fast loads on for that load, in every game.
+The boxes beside **Load planet** are the resets your game's planet load can make, as your console says: **Reset level flags** clears the planet's level flags, and **Reset special bolts** takes back its special bolts as you load it. RaC1 (gold bolts), RaC2 (platinum bolts), UYA (titanium bolts) and ToD (gold bolts) have both; Deadlocked has neither. Every planet load RaCMAN starts, and **Load set-aside**, has fast loads on for that load, in every game. The one exception is a fresh file in Deadlocked: a set-aside save on DreadZone Station with the tutorial not yet done. A Deadlocked run starts by loading a fresh file, and that load is part of the run's time, so **Load set-aside** loads such a file at the game's own pace (with qwark module build 61 or later). If your own **Fast loads** checkbox is on, that load is fast too, as any load is.
 
 ## Manip categories
 
