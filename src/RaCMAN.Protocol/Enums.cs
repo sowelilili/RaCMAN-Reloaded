@@ -492,12 +492,13 @@ public enum SaveFileError : byte
     NotIdle = 6,
 
     /// <summary>
-    /// There was no save to act on (build 53, revision 1.20). A set-aside found the game holding no
-    /// save yet: RaC1, RaC2 and UYA have none until they have saved or loaded once since the game
-    /// started, which on a new game is the first autosave or a save made in the game (RaC1's Force
-    /// autosave, retired in qwark build 59, made one). A load found nothing set aside that is
+    /// There was no save to act on (build 53, revision 1.20). A load found nothing set aside that is
     /// a save of this game and no save of the game's own to fill it from, and a RESTORE found that
-    /// the file it copied in is not a save of the running game, so it loaded nothing.
+    /// the file it copied in is not a save of the running game, so it loaded nothing. A set-aside or
+    /// a STORE gets it only from Tools of Destruction (with <see cref="SaveFileReason.NoSlotYet"/>)
+    /// since qwark build 61 (revision 1.36): RaC1, RaC2, UYA and Deadlocked make the save they set
+    /// aside from the game as it is, so a new game that has never saved has one. Up to build 60
+    /// RaC1, RaC2 and UYA refused it until the game had saved or loaded once.
     /// </summary>
     NoSave = 7,
 
@@ -587,7 +588,7 @@ public static class SaveFileErrorExtensions
         SaveFileError.NoSave => request switch
         {
             SaveFileRequest.Restore => "that file isn't a save of this game",
-            SaveFileRequest.Load => "there's no save to load yet",
+            SaveFileRequest.Load => "nothing is set aside yet; set a file aside first",
             _ => "the game has no save yet; save in the game first",
         },
         SaveFileError.NoUiPak => "your console's ui.pak is missing or from another build",

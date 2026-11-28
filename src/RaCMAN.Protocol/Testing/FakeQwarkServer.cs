@@ -2025,7 +2025,9 @@ public sealed partial class FakeQwarkServer : IDisposable
     /// What the running game says when it is asked whether a save can be taken or put back, for as
     /// long as it is set. <see cref="SaveFileError.NotIdle"/> (build 43) is a game that is not
     /// sitting still, and refuses both actions, STORE and RESTORE; <see cref="SaveFileError.NoSave"/>
-    /// (build 53) is one with no save yet, and refuses both actions and STORE;
+    /// (build 53) is one with no save yet, and refuses both actions and STORE (since qwark build 61
+    /// only Tools of Destruction's set-aside and STORE are refused so, and the other games' loads
+    /// with nothing set aside);
     /// <see cref="SaveFileError.NoUiPak"/> (build 56) is a console whose ui.pak cannot give it the
     /// helper, and refuses both actions, STORE and RESTORE. A refusal is BUSY with SAVEFILE_INFO's
     /// error set, and raises nothing at the game.
