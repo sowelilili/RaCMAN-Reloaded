@@ -1761,9 +1761,45 @@ public sealed class QwarkClient : IDisposable
     /// <summary>
     /// LUA_PATCH, revision 1.27: the Lua helper as words for an RPCS3 patch, laid out as
     /// SAVEFILE_PATCH's reply. Emulator builds only; the PS3 module answers UNSUPPORTED.
+    /// <para>
+    /// Since qwark revision 1.36 (module build 61) the reply comes in pages, as MOD_PATCH's
+    /// (<see cref="PatchPage"/>), because the helper grew past one frame's 2,046 rows: this reads page
+    /// 0 and then every other page, and hands back the one reply they make, its stamp checked. A
+    /// qwark-rpcs3 from before the pages ignores the page asked for and answers the whole helper with
+    /// 0 pages, read as 1. Pages that disagree on their count or stamp (the module was replaced
+    /// between two reads) throw <see cref="ProtocolException"/>.
+    /// </para>
     /// </summary>
-    public async Task<PatchReply> LuaPatchAsync(CancellationToken cancellationToken = default) =>
-        PatchReply.Parse(await RequestAsync(Opcode.LuaPatch, null, cancellationToken).ConfigureAwait(false), "LUA_PATCH");
+    public async Task<PatchReply> LuaPatchAsync(CancellationToken cancellationToken = default)
+    {
+        var first = await LuaPatchPageAsync(0, cancellationToken).ConfigureAwait(false);
+        var pages = new List<PatchPage>(first.Pages) { first };
+
+        for (int number = 1; number < first.Pages; number++)
+        {
+            var next = await LuaPatchPageAsync((ushort)number, cancellationToken).ConfigureAwait(false);
+            if (next.Pages != first.Pages || next.Rows.Stamp != first.Rows.Stamp)
+            {
+                throw new ProtocolException(
+                    $"LUA_PATCH page {number} names {next.Pages} pages and stamp 0x{next.Rows.Stamp:X8}, page 0 {first.Pages} and 0x{first.Rows.Stamp:X8}");
+            }
+
+            pages.Add(next);
+        }
+
+        return PatchPage.Join(pages, "LUA_PATCH");
+    }
+
+    /// <summary>
+    /// Page <paramref name="page"/> of LUA_PATCH (qwark revision 1.36): one request, <c>u16 page</c>.
+    /// BAD_ARG for a page at or past the count. <see cref="LuaPatchAsync"/> is what reads the whole helper.
+    /// </summary>
+    public async Task<PatchPage> LuaPatchPageAsync(ushort page, CancellationToken cancellationToken = default)
+    {
+        var request = Bytes(2, (scoped ref SpanWriter w) => w.WriteU16(page));
+        var payload = await RequestAsync(Opcode.LuaPatch, request, cancellationToken).ConfigureAwait(false);
+        return PatchPage.Parse(payload, "LUA_PATCH");
+    }
 
     // ---------------------------------------------------------------- 5.11 autosplitting
 

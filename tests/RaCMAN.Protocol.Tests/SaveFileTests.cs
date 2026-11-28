@@ -1097,11 +1097,13 @@ public class SaveFileTests : IDisposable
         Assert.Equal(7, (byte)SaveFileReason.NotASave);
         Assert.Equal(8, (byte)SaveFileReason.NoSlotYet);
         Assert.Equal(9, (byte)SaveFileReason.HoldLost);
+        Assert.Equal(10, (byte)SaveFileReason.HelperMissing);   // qwark revision 1.36, ToD's set-aside made by its helper
+        Assert.Equal(11, (byte)SaveFileReason.SaveNotMade);
 
         // Each reason the console names is its own sentence, in its own words rather than the
         // error's, whatever the error was. (A NotASave with the NoSave error reads the same either
         // way on a load, "that file isn't a save of this game", so the error here is NotIdle.)
-        var reasons = Enumerable.Range(1, 9).Select(r => (SaveFileReason)r).ToArray();
+        var reasons = Enumerable.Range(1, 11).Select(r => (SaveFileReason)r).ToArray();
         var texts = new List<string>();
         foreach (var reason in reasons)
         {

@@ -195,6 +195,44 @@ public class TodTests
         Assert.Equal(Status.Busy, (await Assert.ThrowsAsync<QwarkStatusException>(() => client.LuaExecAsync("return 1"))).Status);
     }
 
+    /// <summary>
+    /// qwark revision 1.36: Tools of Destruction's helper grew past the 2,046 rows one reply holds
+    /// (its set-aside's save), so LUA_PATCH answers in pages, as MOD_PATCH does. The client reads
+    /// every page and writes the one patch they make; a qwark-rpcs3 from before the pages answers
+    /// the whole helper to any request, and is read as one page.
+    /// </summary>
+    [Fact]
+    public async Task UnderRpcs3TheLuaPatchIsReadAPageAtATimeAndJoined()
+    {
+        using var server = new FakeQwarkServer { Emulator = true, NoCodePatches = true };
+        server.UseTod();
+        server.LuaPatchWords = Enumerable.Range(0, 7).Select(i => new PatchWord(0x00867360u + 4u * (uint)i, 0x60000000u + (uint)i))
+            .Append(new PatchWord(0x004C461C, 0x483A2D45)).ToArray();
+        server.LuaPatchRowsPerPage = 3;
+        server.Start();
+        using var client = await ConnectAsync(server);
+
+        var patch = await client.LuaPatchAsync();
+        Assert.Equal(server.LuaPatchWords, patch.Words);
+        Assert.Empty(patch.Bytes);
+        Assert.Equal(PatchReply.StampFor(patch.Words, patch.Bytes), patch.Stamp);
+        Assert.Equal(new[] { 0, 1, 2 }, server.LuaPatchPagesAsked);
+
+        // Each page names the count and the whole helper's stamp.
+        var middle = await client.LuaPatchPageAsync(1);
+        Assert.Equal(3, middle.Pages);
+        Assert.Equal(patch.Stamp, middle.Rows.Stamp);
+        Assert.Equal(server.LuaPatchWords[3..6], middle.Rows.Words);
+        Assert.Equal(Status.BadArg, (await Assert.ThrowsAsync<QwarkStatusException>(() => client.LuaPatchPageAsync(3))).Status);
+
+        // A qwark-rpcs3 from before the pages: the whole helper in the first reply, 0 pages.
+        server.LuaPatchPagesAsked.Clear();
+        server.LuaPatchUnpaged = true;
+        var old = await client.LuaPatchAsync();
+        Assert.Equal(server.LuaPatchWords, old.Words);
+        Assert.Equal(new[] { 0 }, server.LuaPatchPagesAsked);
+    }
+
     // ---------------------------------------------------------------- the client
 
     private static async Task<bool> PumpAsync(AppState state, Func<bool> condition, int timeoutMs = 5000)

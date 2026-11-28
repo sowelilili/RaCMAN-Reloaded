@@ -49,6 +49,18 @@ public sealed partial class FakeQwarkServer
 
     public string LuaError { get; set; } = string.Empty;
 
+    /// <summary>
+    /// LUA_PATCH as a qwark-rpcs3 from before revision 1.36 answered it: the whole helper in one
+    /// reply whatever page was asked for, 0 where the page count now is.
+    /// </summary>
+    public bool LuaPatchUnpaged { get; set; }
+
+    /// <summary>Rows per LUA_PATCH page, <see cref="PatchPage.MaxRows"/> as qwark has it; smaller to make pages of a few words.</summary>
+    public int LuaPatchRowsPerPage { get; set; } = PatchPage.MaxRows;
+
+    /// <summary>The pages LUA_PATCH was asked for, in order.</summary>
+    public List<int> LuaPatchPagesAsked { get; } = new();
+
     /// <summary>The words LUA_PATCH hands out: a cave and a hook, laid out as SAVEFILE_PATCH's.</summary>
     public PatchWord[] LuaPatchWords { get; set; } =
     {
@@ -387,7 +399,18 @@ public sealed partial class FakeQwarkServer
 
                 var words = LuaPatchWords;
                 var bytes = Array.Empty<PatchByte>();
-                return (Status.Ok, new PatchReply(PatchReply.StampFor(words, bytes), words, bytes).ToBytes());
+                var whole = new PatchReply(PatchReply.StampFor(words, bytes), words, bytes);
+                int page = payload.Length < 2 ? -1 : new SpanReader(payload).ReadU16();
+                LuaPatchPagesAsked.Add(page);
+                if (LuaPatchUnpaged) return (Status.Ok, whole.ToBytes());
+
+                // Revision 1.36: a page at a time, MOD_PATCH's layout; no page asked (-1) is a client
+                // before the pages, which gets the whole helper when it fits one reply and FULL when it
+                // does not.
+                var pages = PatchPage.Split(whole, LuaPatchRowsPerPage)!;
+                if (page < 0) return pages.Length == 1 ? (Status.Ok, pages[0].ToBytes()) : (Status.Full, null);
+                if (page >= pages.Length) return (Status.BadArg, null);
+                return (Status.Ok, pages[page].ToBytes());
             }
 
             default:

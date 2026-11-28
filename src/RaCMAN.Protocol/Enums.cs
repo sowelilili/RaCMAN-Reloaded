@@ -547,6 +547,19 @@ public enum SaveFileReason : byte
 
     /// <summary>Error 6: a save or load of the game's own started while the console was copying.</summary>
     HoldLost = 9,
+
+    /// <summary>
+    /// Error 6 (qwark revision 1.36): the helper code that makes Tools of Destruction's save from the
+    /// game as it is, by calling the game's own save function on its thread, is not in the game:
+    /// under RPCS3 without this build's patch (the same one as the Trainer menu's), or with an older one.
+    /// </summary>
+    HelperMissing = 10,
+
+    /// <summary>
+    /// Error 6 (qwark revision 1.36): that helper made no save within its five seconds: no moment of
+    /// gameplay or of the pause came (a cutscene, a load).
+    /// </summary>
+    SaveNotMade = 11,
 }
 
 /// <summary>
@@ -620,6 +633,8 @@ public static class SaveFileErrorExtensions
             : "that file isn't a save of this game",
         SaveFileReason.NoSlotYet => "no save to take yet; save in the game first",
         SaveFileReason.HoldLost => "your console stopped: the game started its own save or load",
+        SaveFileReason.HelperMissing => "RaCMAN's helper isn't in the game; under RPCS3, write its patch and restart the game",
+        SaveFileReason.SaveNotMade => "the game made no save in time; try again in gameplay or the pause",
         _ => null,
     };
 
