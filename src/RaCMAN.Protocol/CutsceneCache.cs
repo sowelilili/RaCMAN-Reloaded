@@ -30,7 +30,7 @@ public enum CutsceneCacheWait : byte
 
 /// <summary>
 /// Why a request failed. The "too late" reasons (7, 8, 9) do not stop it: a planet reached before
-/// its sound was in is dropped, the rest goes on, and the request ends failed with the reason of the
+/// its files were in is dropped, the rest goes on, and the request ends failed with the reason of the
 /// first planet that was late (Cobalia before Stratus City before Fastoon).
 /// </summary>
 public enum CutsceneCacheFailure : byte
@@ -55,32 +55,34 @@ public enum CutsceneCacheFailure : byte
     /// <summary>The game closed.</summary>
     GameClosed = 6,
 
-    /// <summary>Finished, but a load into Stratus City came before its cutscene sound was in.</summary>
+    /// <summary>Finished, but a load into Stratus City came before its cutscene files were in.</summary>
     TooLateStratusCity = 7,
 
-    /// <summary>Finished, but a load into Fastoon came before its cutscene sound was in.</summary>
+    /// <summary>Finished, but a load into Fastoon came before its cutscene files were in.</summary>
     TooLateFastoon = 8,
 
-    /// <summary>Finished, but a load into Cobalia came before its cutscene sound was in.</summary>
+    /// <summary>Finished, but a load into Cobalia came before its cutscene files were in.</summary>
     TooLateCobalia = 9,
 
     /// <summary>
     /// Qwark revision 1.34: the game reads a cutscene sound file qwark does not know (neither
-    /// streaming_sound.dat nor its Japanese twin), so nothing was cached rather than the wrong file.
+    /// streaming_sound.dat nor its Japanese twin; since revision 1.37 also a streaming_dialogue file of
+    /// none of the fifteen languages), so nothing was cached rather than the wrong file.
     /// </summary>
     UnknownSoundFile = 10,
 }
 
 /// <summary>
 /// Tools of Destruction's Cache cutscenes status, the word its row names as its status readout
-/// (revision 1.29, PROTOCOL.md section 5.17). qwark caches three planets' opening-cutscene sound,
-/// in the order the run needs them: Cobalia, then Stratus City, then Fastoon.
+/// (revision 1.29, PROTOCOL.md section 5.17). qwark caches three planets' cutscene voices (revision
+/// 1.37, their streaming_dialogue file) and sound, in the order the run needs them: Cobalia, then
+/// Stratus City, then Fastoon, each planet's voices first.
 /// <code>
 /// bits 28..31  state    CutsceneCacheState
 /// bits 24..27  detail   Waiting: CutsceneCacheWait. Caching: the planet, 1 Fastoon, 2 Stratus City,
-///                       3 Cobalia.
+///                       3 Cobalia (its voices or its sound).
 ///                       Failed: CutsceneCacheFailure
-/// bits 16..23  percent  Caching: of that planet. Done: the read rate in tenths of a MiB/s, 0 when
+/// bits 16..23  percent  Caching: of that planet's voices and sound together. Done: the read rate in tenths of a MiB/s, 0 when
 ///                       all three planets were cached already
 /// bits 8..15   seconds  since the request, or how long it ran, at most 255
 /// bits 0..7    seq      the requests that have ended since the game started, modulo 256
@@ -105,11 +107,11 @@ public readonly record struct CutsceneCacheStatus(
 
     /// <summary>
     /// How fast a done run read, in MiB/s, or null: not done, or nothing needed reading because the
-    /// cache had all three planets' sound already. At most 25.5.
+    /// cache had all three planets' files already. At most 25.5.
     /// </summary>
     public double? MiBPerSecond => State == CutsceneCacheState.Done && Percent != 0 ? Percent / 10.0 : null;
 
-    /// <summary>A done run that read nothing: the cache had all three planets' sound already.</summary>
+    /// <summary>A done run that read nothing: the cache had all three planets' files already.</summary>
     public bool AlreadyCached => State == CutsceneCacheState.Done && Percent == 0;
 
     /// <summary>The planet being cached, or null when none is.</summary>
