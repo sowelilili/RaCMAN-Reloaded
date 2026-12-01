@@ -1621,12 +1621,13 @@ public class ClientTests
     [InlineData(57, true)]
     [InlineData(58, true)]
     [InlineData(59, true)]
-    [InlineData(60, true)]     // the build before the one this client ships with: client 1.6.2's
-    [InlineData(61, false)]    // exactly the expected build
-    [InlineData(62, false)]    // a console ahead of the client is not the client's problem
+    [InlineData(60, true)]
+    [InlineData(61, true)]     // the build before the one this client ships with: client 1.6.3's
+    [InlineData(62, false)]    // exactly the expected build
+    [InlineData(63, false)]    // a console ahead of the client is not the client's problem
     public void IsStaleBuildOnlyFlagsOlderModules(byte reported, bool stale)
     {
-        Assert.Equal(61, QwarkClient.ExpectedQwarkBuild);
+        Assert.Equal(62, QwarkClient.ExpectedQwarkBuild);
         Assert.Equal(stale, QwarkClient.IsStaleBuild(reported));
     }
 
