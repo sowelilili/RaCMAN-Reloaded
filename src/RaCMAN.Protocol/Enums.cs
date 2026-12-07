@@ -688,8 +688,9 @@ public enum AutosplitEventFlags : byte
 
     /// <summary>
     /// A fixed correction: the row's <c>param_us</c> comes off game time every time the event
-    /// happens. The old scripts' constant subtractions — RaC2's three loading screens and its
-    /// seven frames before the Protopet cutscene, RaC3's one second of long load.
+    /// happens. The old scripts' constant subtractions — RaC2's three loading screens and
+    /// RaC3's one second of long load. RaC2's Protopet split carried seven frames up to module
+    /// build 61 and carries none since build 62 (qwark revision 1.37).
     /// </summary>
     Flat = 1 << 2,
 
