@@ -912,7 +912,9 @@ public sealed partial class FakeQwarkServer : IDisposable
                         | (_runWarnings == RunWarningMode.Off ? SessionFlags3.RunWarningsOff : SessionFlags3.None)
                         | (_runWarnings == RunWarningMode.CheatsOnly ? SessionFlags3.RunWarningsCheats : SessionFlags3.None))
                      | (_reportsTelemetryRate ? SessionInfo.TelemetryRateBits(_telemetryHz) : SessionFlags3.None)
-                     | (_reportsSettings133 ? SessionFlags3.Settings133 : SessionFlags3.None),
+                     | (_reportsSettings133 ? SessionFlags3.Settings133 : SessionFlags3.None)
+                     // Revision 1.37: Show XMB inputs, wherever there is an XMB to read, so not under RPCS3.
+                     | (_reportsVshPad && (_session.Flags & SessionFlags.Emulator) == 0 ? SessionFlags3.VshPad : SessionFlags3.None),
             ModLoaded = ModBits(ModFlags.Loaded),
             ModAuto = ModBits(ModFlags.Auto),
         };
@@ -1671,6 +1673,28 @@ public sealed partial class FakeQwarkServer : IDisposable
     }
 
     private bool _reportsTelemetryRate = true;
+
+    /// <summary>
+    /// Revision 1.37: whether this fake has Show XMB inputs (SessionInfo flags3 bit7, VSH_PAD answered).
+    /// On by default, as every module from the revision; off is an older module, which answers VSH_PAD
+    /// UNKNOWN_OP. Under an emulator the bit is clear whatever this says, as qwark-rpcs3's is.
+    /// </summary>
+    public bool ReportsVshPad
+    {
+        get { lock (_gate) return _reportsVshPad; }
+        set { lock (_gate) _reportsVshPad = value; }
+    }
+
+    private bool _reportsVshPad = true;
+
+    /// <summary>The console's <c>vshpad.enabled</c> (VSH_PAD), Show XMB inputs: on by default, as a fresh config is.</summary>
+    public bool ShowXmbInputs
+    {
+        get { lock (_gate) return _showXmbInputs; }
+        set { lock (_gate) _showXmbInputs = value; }
+    }
+
+    private bool _showXmbInputs = true;
 
     /// <summary>
     /// The console's <c>telemetry.hz</c> (TELEMETRY_RATE): 60 by default, as a fresh config is since
@@ -3358,6 +3382,16 @@ public sealed partial class FakeQwarkServer : IDisposable
                     if (payload.Length < 1 || !SessionInfo.TelemetryRates.Contains(payload[0])) return (Status.BadArg, null);
                     _telemetryHz = payload[0];
                     TelemetryInterval = TimeSpan.FromMilliseconds(1000.0 / _telemetryHz);
+                    return (Status.Ok, null);
+                }
+
+                case Opcode.VshPad:
+                {
+                    // Revision 1.37: `u8 on`, 0 or 1, console-wide; no byte reads it back.
+                    if (!_reportsVshPad) return (Status.UnknownOp, null);
+                    if (payload.Length == 0) return (Status.Ok, new[] { _showXmbInputs ? (byte)1 : (byte)0 });
+                    if (payload[0] > 1) return (Status.BadArg, null);
+                    _showXmbInputs = payload[0] != 0;
                     return (Status.Ok, null);
                 }
 

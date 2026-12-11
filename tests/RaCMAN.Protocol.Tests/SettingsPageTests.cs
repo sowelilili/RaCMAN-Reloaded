@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using RaCMAN.App;
 using RaCMAN.App.Panels;
 using RaCMAN.Protocol.Testing;
@@ -10,8 +10,9 @@ namespace RaCMAN.Protocol.Tests;
 /// each tab has (the third round's Console layout, the import hidden and the qwark.sprx path under
 /// debug information), the IPC rows' resets, the Console tab's boot plugin look and Installation row
 /// under Standalone, Apply toggles on game reboot and the previous-session prompt it governs (qwark
-/// revision 1.33), and the Input display rate, the console's telemetry rate of qwark revision 1.32
-/// (TELEMETRY_RATE, SessionInfo flags3 bits 2 to 4), against the fake console.
+/// revision 1.33), the Input display rate, the console's telemetry rate of qwark revision 1.32
+/// (TELEMETRY_RATE, SessionInfo flags3 bits 2 to 4), and Show XMB inputs, qwark revision 1.37's
+/// VSH_PAD (flags3 bit7), against the fake console.
 /// </summary>
 [Collection(SettingsPanelStatics.Name)]
 public class SettingsPageTests
@@ -22,7 +23,8 @@ public class SettingsPageTests
         State = SessionState.Ingame,
         Game = GameId.Rac1,
         ProfileFlags = ProfileFlags.Supported,
-        Flags3 = SessionFlags3.RunWarnings | SessionFlags3.Settings133 | SessionInfo.TelemetryRateBits(60),
+        Flags3 = SessionFlags3.RunWarnings | SessionFlags3.Settings133 | SessionInfo.TelemetryRateBits(60)
+                 | SessionFlags3.VshPad,
     };
 
     /// <summary>A module from before revision 1.32: no telemetry rate bits, so no switch, and none of 1.33's.</summary>
@@ -230,7 +232,8 @@ public class SettingsPageTests
             new[]
             {
                 SettingRow.PerUserSettings, SettingRow.InGameMenus, SettingRow.CheatWarnings, SettingRow.RebootApply,
-                SettingRow.ConnectionMode, SettingRow.Installation, SettingRow.InputDisplayRate, SettingRow.TableRefresh,
+                SettingRow.ConnectionMode, SettingRow.Installation, SettingRow.InputDisplayRate, SettingRow.ShowXmbInputs,
+                SettingRow.TableRefresh,
             },
             rows);
 
@@ -240,14 +243,16 @@ public class SettingsPageTests
             {
                 SettingsLayout.QwarkGroup, SettingsLayout.QwarkGroup, SettingsLayout.QwarkGroup, SettingsLayout.QwarkGroup,
                 SettingsLayout.ConnectionGroup, SettingsLayout.ConnectionGroup, SettingsLayout.ConnectionGroup,
-                SettingsLayout.ConnectionGroup,
+                SettingsLayout.ConnectionGroup, SettingsLayout.ConnectionGroup,
             },
             groups);
 
-        // Without Standalone the rate still sits right above Table refresh.
+        // Without Standalone the rate still follows Connection mode, with Show XMB inputs right
+        // under it and right above Table refresh.
         var webman = SettingsLayout.Rows(SettingsTab.Console, Context(Capable, true)).ToList();
-        Assert.Equal(webman.IndexOf(SettingRow.TableRefresh) - 1, webman.IndexOf(SettingRow.InputDisplayRate));
         Assert.Equal(webman.IndexOf(SettingRow.ConnectionMode) + 1, webman.IndexOf(SettingRow.InputDisplayRate));
+        Assert.Equal(webman.IndexOf(SettingRow.InputDisplayRate) + 1, webman.IndexOf(SettingRow.ShowXmbInputs));
+        Assert.Equal(webman.IndexOf(SettingRow.TableRefresh) - 1, webman.IndexOf(SettingRow.ShowXmbInputs));
     }
 
     [Fact]
@@ -822,6 +827,100 @@ public class SettingsPageTests
         Assert.False(client.TelemetryViaTcp);
         Assert.True(client.LatestTelemetry is { Session.TelemetryHz: 120 });
         Assert.InRange(client.TelemetryAgeMs, 0, 500);
+    }
+
+    // ---------------------------------------------------------------- Show XMB inputs
+
+    [Fact]
+    public void TheXmbInputsRowIsThereOnlyForAModuleWithTheSwitch()
+    {
+        var memory = new InputRateMemory();
+        memory.Observe(OlderModule, connected: true);
+        Assert.DoesNotContain(SettingRow.ShowXmbInputs,
+            SettingsLayout.Rows(SettingsTab.Console, Context(OlderModule, true, memory)));
+
+        // qwark-rpcs3 has the rate but no XMB to read, so no bit7.
+        var rpcs3 = Capable with
+        {
+            Flags = SessionFlags.Emulator | SessionFlags.NoCodePatches,
+            Flags3 = Capable.Flags3 & ~SessionFlags3.VshPad,
+        };
+        memory.Observe(rpcs3, connected: true);
+        var rows = SettingsLayout.Rows(SettingsTab.Console, Context(rpcs3, true, memory));
+        Assert.Contains(SettingRow.InputDisplayRate, rows);
+        Assert.DoesNotContain(SettingRow.ShowXmbInputs, rows);
+
+        memory.Observe(Capable, connected: true);
+        Assert.Contains(SettingRow.ShowXmbInputs, SettingsLayout.Rows(SettingsTab.Console, Context(Capable, true, memory)));
+    }
+
+    [Fact]
+    public void WithoutAConsoleTheXmbInputsRowStaysGreyedAtTheLastValueRead()
+    {
+        var memory = new InputRateMemory();
+        Assert.False(memory.ShowsXmbInputs(SessionInfo.Empty, connected: false));
+
+        // Connected, before the read is in: nothing to show yet, so the box waits.
+        memory.Observe(Capable, connected: true);
+        Assert.Null(memory.XmbInputsShown(null, connected: true));
+        Assert.Equal("reading your console's setting...", SettingsPanel.ShowXmbInputsHint(null));
+
+        memory.Observe(Capable, connected: true, showXmbInputs: false);
+        memory.Observe(SessionInfo.Empty, connected: false);
+        Assert.True(memory.ShowsXmbInputs(SessionInfo.Empty, connected: false));
+        Assert.False(InputRateMemory.Enabled(connected: false));
+        Assert.False(memory.XmbInputsShown(null, connected: false));
+
+        // The next console is an older module: the row goes, with or without a connection after.
+        memory.Observe(OlderModule, connected: true);
+        Assert.False(memory.ShowsXmbInputs(OlderModule, connected: true));
+        Assert.False(memory.ShowsXmbInputs(SessionInfo.Empty, connected: false));
+    }
+
+    [Fact]
+    public async Task TheXmbInputsBoxReadsTheConsoleOnceAndATickSendsVshPad()
+    {
+        using var server = StartServer();
+        using var state = await ConnectedStateAsync(server);
+        Assert.True(await PumpAsync(state, () => state.ShowXmbInputs == true));
+        Assert.Equal(1, Count(server, Opcode.VshPad));
+
+        Assert.True(state.SetShowXmbInputs(false));
+        Assert.True(await PumpAsync(state, () => state.ShowXmbInputs == false));
+        Assert.False(server.ShowXmbInputs);
+
+        Assert.True(state.SetShowXmbInputs(true));
+        Assert.True(await PumpAsync(state, () => state.ShowXmbInputs == true));
+        Assert.True(server.ShowXmbInputs);
+
+        // One read for the connection and the two writes; nothing more while it stays up.
+        await PumpForAsync(state, 200);
+        Assert.Equal(3, Count(server, Opcode.VshPad));
+        Assert.Empty(state.Toasts.Where(t => t.Kind == ToastKind.Error));
+
+        // What the console refuses comes back as its status, not swallowed.
+        var refused = await Assert.ThrowsAsync<QwarkStatusException>(
+            () => state.Client.RequestAsync(Opcode.VshPad, new byte[] { 2 }));
+        Assert.Equal(Status.BadArg, refused.Status);
+        Assert.True(server.ShowXmbInputs);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AModuleWithoutTheSwitchIsNeverSentVshPad(bool emulator)
+    {
+        using var server = StartServer();
+        if (emulator) server.Emulator = true;
+        else server.ReportsVshPad = false;
+        using var state = await ConnectedStateAsync(server);
+        Assert.True(await PumpAsync(state, () => state.Session.QwarkVersion != 0));
+
+        Assert.False(state.Session.HasVshPad);
+        Assert.False(state.SetShowXmbInputs(false));
+        await PumpForAsync(state, 200);
+        Assert.Equal(0, Count(server, Opcode.VshPad));
+        Assert.Null(state.ShowXmbInputs);
     }
 
     // ---------------------------------------------------------------- helpers

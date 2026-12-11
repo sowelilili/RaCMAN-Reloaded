@@ -67,7 +67,7 @@ public static class SettingsPanel
     public static InputRateMemory InputRate { get; } = new();
 
     /// <summary>The window's per-frame look at the session, so the rate row knows a console it has seen.</summary>
-    public static void Observe(AppState state) => InputRate.Observe(state.Session, state.Connected);
+    public static void Observe(AppState state) => InputRate.Observe(state.Session, state.Connected, state.ShowXmbInputs);
 
     /// <summary>The context a tab's rows are worked out in.</summary>
     public static SettingsContext Context(AppState state) =>
@@ -253,6 +253,7 @@ public static class SettingsPanel
             case SettingRow.Installation: DrawInstallation(state); break;
             case SettingRow.TableRefresh: DrawTableRefresh(state); break;
             case SettingRow.InputDisplayRate: DrawInputDisplayRate(state); break;
+            case SettingRow.ShowXmbInputs: DrawShowXmbInputs(state); break;
             case SettingRow.InGameMenus: DrawInGameMenus(state); break;
             case SettingRow.CheatWarnings: DrawCheatWarnings(state); break;
             case SettingRow.RebootApply: DrawRebootApply(state); break;
@@ -708,6 +709,43 @@ public static class SettingsPanel
 
         state.Run(() => state.Client.TelemetryRateAsync(hz));
         return true;
+    }
+
+    public const string ShowXmbInputsTooltip =
+        "Shows your controller in the input display while you're on the XMB. Turning it off can help if "
+        + "the XMB feels unresponsive to your inputs while RaCMAN is connected. It is your console's "
+        + "setting, so it applies to every PC connected to it.";
+
+    /// <summary>What the Show XMB inputs box says beside itself; null is a read still on its way.</summary>
+    public static string ShowXmbInputsHint(bool? on) => on switch
+    {
+        true => "the input display shows your controller on the XMB too",
+        false => "the input display shows your controller in games only",
+        null => "reading your console's setting...",
+    };
+
+    /// <summary>
+    /// The console's Show XMB inputs (VSH_PAD, qwark revision 1.37): whether qwark reads the XMB's
+    /// controller for the input display. No SessionInfo bit carries it, so it is drawn from the
+    /// client's read (once per connection), and greyed until that read is in and without a console,
+    /// where it stays at the last value read, as the rate above it does. Only for a module with the
+    /// switch (flags3 bit7).
+    /// </summary>
+    private static void DrawShowXmbInputs(AppState state)
+    {
+        bool enabled = InputRateMemory.Enabled(state.Connected);
+        string tooltip = enabled ? ShowXmbInputsTooltip : $"{ShowXmbInputsTooltip} Connect to change it.";
+        Label(SettingsLayout.Label(SettingRow.ShowXmbInputs), tooltip);
+
+        bool? shown = InputRate.XmbInputsShown(state.ShowXmbInputs, state.Connected);
+        bool on = shown ?? true;
+
+        ImGui.BeginDisabled(!enabled || shown is null);
+        if (ImGui.Checkbox("##show-xmb-inputs", ref on)) state.SetShowXmbInputs(on);
+        ImGui.EndDisabled();
+
+        ControlTooltip(tooltip);
+        InlineHint(ShowXmbInputsHint(shown));
     }
 
     /// <summary>

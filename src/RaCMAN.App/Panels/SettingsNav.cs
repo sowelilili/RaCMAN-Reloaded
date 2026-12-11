@@ -42,6 +42,7 @@ public enum SettingRow
     RebootApply,
     PerUserSettings,
     InputDisplayRate,
+    ShowXmbInputs,
     ConnectionMode,
     Installation,
     TableRefresh,
@@ -214,10 +215,13 @@ public static class SettingsLayout
                 // Then the connection: the boot plugin install is the standalone mode's setup step,
                 // so it sits under the mode while that mode is picked. The input display rate is
                 // the console's for every user and PC, so it is here rather than under Qwark, and
-                // stays without a console, greyed at the last rate seen (InputRateMemory).
+                // stays without a console, greyed at the last rate seen (InputRateMemory). Show XMB
+                // inputs (qwark revision 1.37) is the console's too and about the same display, so
+                // it follows the rate, the same way.
                 rows.Add(SettingRow.ConnectionMode);
                 if (context.Standalone) rows.Add(SettingRow.Installation);
                 if (context.InputRate.Shows(context.Session, context.Connected)) rows.Add(SettingRow.InputDisplayRate);
+                if (context.InputRate.ShowsXmbInputs(context.Session, context.Connected)) rows.Add(SettingRow.ShowXmbInputs);
                 rows.Add(SettingRow.TableRefresh);
                 break;
 
@@ -239,8 +243,8 @@ public static class SettingsLayout
     {
         SettingRow.Rpcs3Port or SettingRow.LiveSplit => SettingsTab.Ipc,
         SettingRow.InGameMenus or SettingRow.CheatWarnings or SettingRow.RebootApply or SettingRow.PerUserSettings
-            or SettingRow.InputDisplayRate or SettingRow.ConnectionMode or SettingRow.Installation
-            or SettingRow.TableRefresh => SettingsTab.Console,
+            or SettingRow.InputDisplayRate or SettingRow.ShowXmbInputs or SettingRow.ConnectionMode
+            or SettingRow.Installation or SettingRow.TableRefresh => SettingsTab.Console,
         SettingRow.DebugInformation or SettingRow.GameLayout or SettingRow.SprxPath => SettingsTab.Advanced,
         _ => SettingsTab.RaCMAN,
     };
@@ -258,7 +262,7 @@ public static class SettingsLayout
         SettingRow.ImportFromRaCMAN => "Import",
         SettingRow.PerUserSettings or SettingRow.InGameMenus or SettingRow.CheatWarnings or SettingRow.RebootApply => QwarkGroup,
         SettingRow.ConnectionMode or SettingRow.Installation or SettingRow.InputDisplayRate
-            or SettingRow.TableRefresh => ConnectionGroup,
+            or SettingRow.ShowXmbInputs or SettingRow.TableRefresh => ConnectionGroup,
         _ => null,
     };
 
@@ -280,6 +284,7 @@ public static class SettingsLayout
         SettingRow.Installation => "Installation",
         SettingRow.TableRefresh => "Table refresh",
         SettingRow.InputDisplayRate => "Input display rate",
+        SettingRow.ShowXmbInputs => "Show XMB inputs",
         SettingRow.InGameMenus => "In-game menus",
         SettingRow.CheatWarnings => "Cheat warnings",
         SettingRow.RebootApply => "Apply toggles on game reboot",
@@ -293,7 +298,8 @@ public static class SettingsLayout
 /// The Input display rate row's view of the console's telemetry rate (qwark revision 1.32). The
 /// row is there only for a module that has the switch (SessionInfo flags3 bit2); while the client
 /// is not connected it stays, greyed out at the last rate seen, once a module of this run has had
-/// the switch, so the row does not come and go with every reconnect.
+/// the switch, so the row does not come and go with every reconnect. The Show XMB inputs row below
+/// it (qwark revision 1.37, flags3 bit7) is remembered the same way, at the last value read.
 /// </summary>
 public sealed class InputRateMemory
 {
@@ -303,14 +309,38 @@ public sealed class InputRateMemory
     /// <summary>The rate that module last reported; 60 before any, the default since qwark revision 1.33.</summary>
     public int LastHz { get; private set; } = 60;
 
-    /// <summary>Takes in the session of a frame: a live session with the switch is remembered.</summary>
-    public void Observe(SessionInfo session, bool connected)
+    /// <summary>A module with Show XMB inputs (qwark revision 1.37) has been connected to in this run.</summary>
+    public bool XmbInputsSeen { get; private set; }
+
+    /// <summary>Show XMB inputs as that module last read; on before any read, the console's default.</summary>
+    public bool LastXmbInputs { get; private set; } = true;
+
+    /// <summary>
+    /// Takes in the session of a frame, and the console's Show XMB inputs as last read (null before
+    /// the read): a live session with either switch is remembered.
+    /// </summary>
+    public void Observe(SessionInfo session, bool connected, bool? showXmbInputs = null)
     {
         if (!connected || session.QwarkVersion == 0) return;
 
         Seen = session.HasTelemetryRate;
         if (Seen) LastHz = session.TelemetryHz;
+        XmbInputsSeen = session.HasVshPad;
+        if (XmbInputsSeen && showXmbInputs is { } on) LastXmbInputs = on;
     }
+
+    /// <summary>
+    /// Whether the Show XMB inputs row is drawn: against a live module, exactly when it has the switch
+    /// (never under RPCS3, which has no XMB to read); with no console, when the last module of this run had it.
+    /// </summary>
+    public bool ShowsXmbInputs(SessionInfo session, bool connected) =>
+        connected && session.QwarkVersion != 0 ? session.HasVshPad : XmbInputsSeen;
+
+    /// <summary>
+    /// What the Show XMB inputs box shows: the console's last read while connected (null until it is
+    /// in), the last value read with no console.
+    /// </summary>
+    public bool? XmbInputsShown(bool? read, bool connected) => connected ? read : LastXmbInputs;
 
     /// <summary>
     /// Whether the row is drawn: against a live module, exactly when it has the switch; with no

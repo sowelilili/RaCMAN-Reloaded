@@ -210,6 +210,16 @@ public enum Opcode : ushort
     RebootApply = 0x0098,
 
     /// <summary>
+    /// Qwark revision 1.37: <c>u8 on</c>, no reply, writes the console's <c>vshpad.enabled</c>, Show XMB
+    /// inputs: 1 (the default) the input display shows the controller at the XMB and in the PS button's
+    /// overlay, read through the XMB's own libpad; 0 the console never reads it there, and the display
+    /// shows the game's pad alone. Anything else is BAD_ARG. With no byte it is a read and the reply is
+    /// <c>u8 on</c>; no SessionInfo bit carries it. Console-wide, for every client connected. Sent only
+    /// while <see cref="SessionFlags3.VshPad"/> is set: an older module answers UNKNOWN_OP.
+    /// </summary>
+    VshPad = 0x009A,
+
+    /// <summary>
     /// Qwark revision 1.34: <c>u8 id, u32 word</c>, the line to draw under an ACTION that names a status
     /// readout, for the word the client saw in it: <c>u8 tone, u8 len, char text[len]</c>, worded by
     /// the module. An older module answers UNKNOWN_OP, and the client draws no line.
@@ -983,6 +993,13 @@ public enum SessionFlags3 : byte
 
     /// <summary>bit6 RUN_WARN_CHEATS (revision 1.33): the console's <c>run.warnings</c> is 2, cheats only.</summary>
     RunWarningsCheats = 1 << 6,
+
+    /// <summary>
+    /// bit7 VSH_PAD (revision 1.37): the module reads the XMB's pad for the input display and answers
+    /// VSH_PAD. The capability bit for Show XMB inputs; its value is VSH_PAD's read. Never set under
+    /// RPCS3, which has no XMB to read.
+    /// </summary>
+    VshPad = 1 << 7,
 }
 
 /// <summary>The console's Cheat warnings, <c>run.warnings</c> (RUN_WARN), as the client offers it.</summary>

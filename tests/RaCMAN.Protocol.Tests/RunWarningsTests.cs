@@ -110,16 +110,18 @@ public class RunWarningsTests
         Assert.True(info.RunWarningsOff);
         Assert.Equal(SessionFlags3.RunWarnings | SessionFlags3.RunWarningsOff, info.Flags3);
 
-        // Bits 2 to 4 are the telemetry rate's since qwark revision 1.32, and bits 5 and 6 revision
-        // 1.33's: its settings and cheats only. Bit7 is reserved: a 1 there is not kept.
+        // Bits 2 to 4 are the telemetry rate's since qwark revision 1.32, bits 5 and 6 revision
+        // 1.33's: its settings and cheats only, and bit7 revision 1.37's Show XMB inputs.
         bytes[31] = 0xE0;
         var high = SessionInfo.Parse(bytes);
-        Assert.Equal(SessionFlags3.Settings133 | SessionFlags3.RunWarningsCheats, high.Flags3);
-        Assert.True(high.HasSettings133 && high.RunWarningsCheatsOnly);
-        Assert.Equal(0x60, high.ToBytes()[31]);
+        Assert.Equal(SessionFlags3.Settings133 | SessionFlags3.RunWarningsCheats | SessionFlags3.VshPad, high.Flags3);
+        Assert.True(high.HasSettings133 && high.RunWarningsCheatsOnly && high.HasVshPad);
+        Assert.Equal(0xE0, high.ToBytes()[31]);
+        bytes[31] = 0x60;
+        Assert.False(SessionInfo.Parse(bytes).HasVshPad);
         bytes[31] = 0xFC;
         Assert.Equal(SessionFlags3.TelemetryRate | SessionFlags3.TelemetryRateMask | SessionFlags3.Settings133
-                     | SessionFlags3.RunWarningsCheats, SessionInfo.Parse(bytes).Flags3);
+                     | SessionFlags3.RunWarningsCheats | SessionFlags3.VshPad, SessionInfo.Parse(bytes).Flags3);
 
         var again = SessionInfo.Parse(info.ToBytes());
         Assert.Equal(info.Flags3, again.Flags3);

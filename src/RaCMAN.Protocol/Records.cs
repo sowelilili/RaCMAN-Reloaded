@@ -147,6 +147,9 @@ public sealed record SessionInfo(
     /// <summary>The module answers TELEMETRY_RATE (flags3 bit2, qwark revision 1.32).</summary>
     public bool HasTelemetryRate => (Flags3 & SessionFlags3.TelemetryRate) != 0;
 
+    /// <summary>The module has Show XMB inputs and answers VSH_PAD (flags3 bit7, qwark revision 1.37).</summary>
+    public bool HasVshPad => (Flags3 & SessionFlags3.VshPad) != 0;
+
     /// <summary>The telemetry rates TELEMETRY_RATE takes, in the order of flags3 bits 3-4's codes.</summary>
     public static IReadOnlyList<int> TelemetryRates { get; } = new[] { 30, 60, 120 };
 
@@ -279,7 +282,8 @@ public sealed record SessionInfo(
         byte profileSeq = r.ReadU8();
         var flags3 = (SessionFlags3)r.ReadU8() & (SessionFlags3.RunWarnings | SessionFlags3.RunWarningsOff
                                                   | SessionFlags3.TelemetryRate | SessionFlags3.TelemetryRateMask
-                                                  | SessionFlags3.Settings133 | SessionFlags3.RunWarningsCheats);
+                                                  | SessionFlags3.Settings133 | SessionFlags3.RunWarningsCheats
+                                                  | SessionFlags3.VshPad);
         float x = r.ReadF32();
         float y = r.ReadF32();
         float z = r.ReadF32();

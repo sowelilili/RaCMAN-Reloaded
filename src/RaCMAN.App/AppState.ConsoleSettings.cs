@@ -4,8 +4,8 @@ namespace RaCMAN.App;
 
 /// <summary>
 /// The Settings page's Console tab's state that is not a SessionInfo bit: whether the console boots
-/// qwark (standalone mode's boot plugin list), and the console's Apply toggles on game reboot, which
-/// only a REBOOT_APPLY read says.
+/// qwark (standalone mode's boot plugin list), the console's Apply toggles on game reboot, which only
+/// a REBOOT_APPLY read says, and its Show XMB inputs, which only a VSH_PAD read says.
 /// </summary>
 public sealed partial class AppState
 {
@@ -104,6 +104,51 @@ public sealed partial class AppState
             await Client.RebootApplyAsync(mode).ConfigureAwait(false);
             return mode;
         }, done => RebootApply = done, quiet: false);
+        return true;
+    }
+
+    /// <summary>
+    /// The console's Show XMB inputs (<c>vshpad.enabled</c>, qwark revision 1.37) as last read, or null
+    /// before a read (or without a console that has it): whether the input display shows the controller
+    /// at the XMB. The console acts on it; this client only shows and sends it.
+    /// </summary>
+    public bool? ShowXmbInputs { get; private set; }
+
+    /// <summary>The connection the last read was for, so a read happens once for each.</summary>
+    private SessionInfo? _showXmbInputsReadFor;
+
+    /// <summary>
+    /// Reads Show XMB inputs once per connection from a module that has it; forgets it without a
+    /// connection. A console-wide key, so a profile change does not read it again.
+    /// </summary>
+    private void TickShowXmbInputs()
+    {
+        if (!Connected)
+        {
+            ShowXmbInputs = null;
+            _showXmbInputsReadFor = null;
+            return;
+        }
+
+        if (!Session.HasVshPad || Session.QwarkVersion == 0 || Hello is null) return;
+        if (ReferenceEquals(_showXmbInputsReadFor, Hello)) return;
+        _showXmbInputsReadFor = Hello;
+        Run(() => Client.VshPadReadAsync(), on => ShowXmbInputs = on, quiet: true);
+    }
+
+    /// <summary>
+    /// The checkbox's tick: one VSH_PAD, to a console that has it; the box follows once the console
+    /// has said OK. False when there was nothing to send.
+    /// </summary>
+    public bool SetShowXmbInputs(bool on)
+    {
+        if (!Connected || !Session.HasVshPad) return false;
+
+        Run(async () =>
+        {
+            await Client.VshPadAsync(on).ConfigureAwait(false);
+            return on;
+        }, done => ShowXmbInputs = done, quiet: false);
         return true;
     }
 }

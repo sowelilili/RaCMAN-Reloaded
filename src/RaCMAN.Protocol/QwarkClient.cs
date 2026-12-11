@@ -1646,6 +1646,27 @@ public sealed class QwarkClient : IDisposable
     }
 
     /// <summary>
+    /// VSH_PAD, qwark revision 1.37: writes the console's Show XMB inputs (<c>vshpad.enabled</c>,
+    /// console-wide). Send it only while <see cref="SessionInfo.HasVshPad"/> is set.
+    /// </summary>
+    public Task VshPadAsync(bool on, CancellationToken cancellationToken = default) =>
+        RequestAsync(Opcode.VshPad, Bytes(1, (scoped ref SpanWriter w) =>
+        {
+            w.WriteU8(on ? (byte)1 : (byte)0);
+        }), cancellationToken);
+
+    /// <summary>
+    /// VSH_PAD with no byte: the console's Show XMB inputs as it reads it, which no SessionInfo bit
+    /// carries. A reply with no byte throws <see cref="ProtocolException"/>.
+    /// </summary>
+    public async Task<bool> VshPadReadAsync(CancellationToken cancellationToken = default)
+    {
+        var reply = await RequestAsync(Opcode.VshPad, null, cancellationToken).ConfigureAwait(false);
+        if (reply.Length < 1) throw new ProtocolException("VSH_PAD's read answered no byte");
+        return reply[0] != 0;
+    }
+
+    /// <summary>
     /// TELEMETRY_RATE, qwark revision 1.32: how often the console sends telemetry, 30, 60 or 120 Hz.
     /// Console-wide (<c>telemetry.hz</c>), so every client connected gets the new rate, and read back
     /// from <see cref="SessionInfo.TelemetryHz"/>. Send it only while

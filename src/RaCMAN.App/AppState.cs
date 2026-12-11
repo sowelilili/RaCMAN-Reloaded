@@ -1753,6 +1753,9 @@ public sealed partial class AppState : IDisposable
         // Qwark revision 1.33: the console's Apply toggles on game reboot, read once per connection
         // and profile. The console acts on it; the prompt above is its Ask.
         TickRebootApply();
+
+        // Qwark revision 1.37: the console's Show XMB inputs, read once per connection.
+        TickShowXmbInputs();
     }
 
     /// <summary>
