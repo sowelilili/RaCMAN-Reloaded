@@ -662,6 +662,7 @@ public class SettingsPageTests
     [InlineData(30, 0)]
     [InlineData(60, 1)]
     [InlineData(120, 2)]
+    [InlineData(15, 3)]
     public void Flags3CarriesTheRateInBitsThreeAndFour(int hz, int code)
     {
         var bytes = new byte[SessionInfo.Size];
@@ -687,10 +688,6 @@ public class SettingsPageTests
         var info = SessionInfo.Parse(bytes);
         Assert.False(info.HasTelemetryRate);
         Assert.Equal(30, info.TelemetryHz);
-
-        // The code no module sends.
-        bytes[31] = 0x04 | (3 << 3);
-        Assert.Equal(30, SessionInfo.Parse(bytes).TelemetryHz);
     }
 
     // ---------------------------------------------------------------- the row's gating
@@ -733,6 +730,32 @@ public class SettingsPageTests
         Assert.False(memory.Shows(SessionInfo.Empty, connected: false));
     }
 
+    /// <summary>
+    /// 15 Hz (qwark revision 1.37) is offered only to a module of build 62 or later: an older one
+    /// refuses it with BAD_ARG and no SessionInfo bit says which rates a module takes. With no
+    /// console the list follows the last module seen, so a console left at 15 Hz still shows it.
+    /// </summary>
+    [Fact]
+    public void FifteenHertzIsOfferedOnlyToAModuleThatTakesIt()
+    {
+        var memory = new InputRateMemory();
+        var build61 = Capable with { QwarkVersion = 61 };
+        var build62 = Capable with { QwarkVersion = 62 };
+
+        Assert.Equal(new[] { 30, 60, 120 }, memory.Offered(build61, connected: true));
+        Assert.Equal(new[] { 15, 30, 60, 120 }, memory.Offered(build62, connected: true));
+
+        var at15 = build62 with { Flags3 = SessionInfo.TelemetryRateBits(15) };
+        memory.Observe(at15, connected: true);
+        memory.Observe(SessionInfo.Empty, connected: false);
+        Assert.Equal(15, memory.Shown(SessionInfo.Empty, connected: false));
+        Assert.Contains(15, memory.Offered(SessionInfo.Empty, connected: false));
+
+        memory.Observe(build61, connected: true);
+        memory.Observe(SessionInfo.Empty, connected: false);
+        Assert.DoesNotContain(15, memory.Offered(SessionInfo.Empty, connected: false));
+    }
+
     // ---------------------------------------------------------------- the dropdown against the fake
 
     [Fact]
@@ -750,6 +773,22 @@ public class SettingsPageTests
 
         Assert.True(SettingsPanel.SetInputRate(state, 120));
         Assert.True(await PumpAsync(state, () => state.Session.TelemetryHz == 120));
+        Assert.Empty(state.Toasts.Where(t => t.Kind == ToastKind.Error));
+    }
+
+    [Fact]
+    public async Task FifteenHertzGoesToABuild62ConsoleAndComesBackInFlags3()
+    {
+        using var server = StartServer();
+        server.Session = server.Session with { QwarkVersion = SessionInfo.TelemetryRate15Build };
+        using var state = await ConnectedStateAsync(server);
+        Assert.True(await PumpAsync(state, () => state.Session.HasTelemetryRate && state.Session.QwarkVersion != 0));
+        Assert.Contains(15, SettingsPanel.InputRate.Offered(state.Session, state.Connected));
+
+        Assert.True(SettingsPanel.SetInputRate(state, 15));
+        Assert.True(await PumpAsync(state, () => state.Session.TelemetryHz == 15));
+        Assert.Equal(15, server.TelemetryHz);
+        Assert.Equal(1, Count(server, Opcode.TelemetryRate));
         Assert.Empty(state.Toasts.Where(t => t.Kind == ToastKind.Error));
     }
 

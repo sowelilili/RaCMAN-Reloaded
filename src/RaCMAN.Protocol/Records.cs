@@ -150,14 +150,26 @@ public sealed record SessionInfo(
     /// <summary>The module has Show XMB inputs and answers VSH_PAD (flags3 bit7, qwark revision 1.37).</summary>
     public bool HasVshPad => (Flags3 & SessionFlags3.VshPad) != 0;
 
-    /// <summary>The telemetry rates TELEMETRY_RATE takes, in the order of flags3 bits 3-4's codes.</summary>
-    public static IReadOnlyList<int> TelemetryRates { get; } = new[] { 30, 60, 120 };
+    /// <summary>
+    /// The telemetry rates TELEMETRY_RATE takes, in the order of flags3 bits 3-4's codes: 15 Hz,
+    /// code 3, since revision 1.37 (module build 62), which a module before it refuses with BAD_ARG.
+    /// </summary>
+    public static IReadOnlyList<int> TelemetryRates { get; } = new[] { 30, 60, 120, 15 };
+
+    /// <summary>The first qwark build whose TELEMETRY_RATE takes 15 Hz (revision 1.37).</summary>
+    public const byte TelemetryRate15Build = 62;
+
+    /// <summary>
+    /// Whether a module of <paramref name="qwarkBuild"/> with the switch takes <paramref name="hz"/>:
+    /// no bit says it, so 15 Hz goes by the build, as qwark's own refusal does.
+    /// </summary>
+    public static bool ModuleTakesTelemetryRate(int hz, byte qwarkBuild) =>
+        TelemetryRates.Contains(hz) && (hz != 15 || qwarkBuild >= TelemetryRate15Build);
 
     /// <summary>
     /// How often the console sends telemetry, in Hz: flags3 bits 3-4 (revision 1.32). 30 from a
-    /// module without the switch, which always sent at 30 Hz, and for the code 3 no module sends.
-    /// A module from revision 1.33 sends 60 when its config.txt does not name a rate, which these
-    /// bits say like any other.
+    /// module without the switch, which always sent at 30 Hz. A module from revision 1.33 sends 60
+    /// when its config.txt does not name a rate, which these bits say like any other.
     /// </summary>
     public int TelemetryHz
     {

@@ -3377,9 +3377,11 @@ public sealed partial class FakeQwarkServer : IDisposable
 
                 case Opcode.TelemetryRate:
                 {
-                    // Revision 1.32: `u8 hz`, 30, 60 or 120, console-wide, on every platform.
+                    // Revision 1.32: `u8 hz`, 30, 60 or 120, console-wide, on every platform; 15 too
+                    // since revision 1.37 (build 62), which an older module refuses.
                     if (!_reportsTelemetryRate) return (Status.UnknownOp, null);
-                    if (payload.Length < 1 || !SessionInfo.TelemetryRates.Contains(payload[0])) return (Status.BadArg, null);
+                    if (payload.Length < 1 || !SessionInfo.ModuleTakesTelemetryRate(payload[0], _session.QwarkVersion))
+                        return (Status.BadArg, null);
                     _telemetryHz = payload[0];
                     TelemetryInterval = TimeSpan.FromMilliseconds(1000.0 / _telemetryHz);
                     return (Status.Ok, null);

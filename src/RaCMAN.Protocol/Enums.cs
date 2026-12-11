@@ -192,8 +192,8 @@ public enum Opcode : ushort
 
     /// <summary>
     /// Revision 1.32: <c>u8 hz</c>, no reply. Writes the console's <c>telemetry.hz</c>, how often
-    /// telemetry (and with it the input display) arrives: 30 (the default), 60 or 120. Anything else
-    /// is BAD_ARG. Console-wide, for every client connected. <see cref="SessionInfo.TelemetryHz"/> is
+    /// telemetry (and with it the input display) arrives: 30, 60 (the default since revision 1.33) or
+    /// 120, and since revision 1.37 (build 62) 15. Anything else is BAD_ARG. Console-wide, for every client connected. <see cref="SessionInfo.TelemetryHz"/> is
     /// where the setting comes back. Sent only while <see cref="SessionFlags3.TelemetryRate"/> is
     /// set: an older module answers UNKNOWN_OP.
     /// </summary>
@@ -979,7 +979,8 @@ public enum SessionFlags3 : byte
     TelemetryRate = 1 << 2,
 
     /// <summary>
-    /// Bits 3-4 (revision 1.32): the telemetry rate in force, 0 30 Hz, 1 60 Hz, 2 120 Hz. A field,
+    /// Bits 3-4 (revision 1.32): the telemetry rate in force, 0 30 Hz, 1 60 Hz, 2 120 Hz, and since
+    /// revision 1.37 3 15 Hz. A field,
     /// not a flag; <see cref="SessionInfo.TelemetryHz"/> reads it.
     /// </summary>
     TelemetryRateMask = 0b11 << 3,

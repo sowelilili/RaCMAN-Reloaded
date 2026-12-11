@@ -1667,7 +1667,8 @@ public sealed class QwarkClient : IDisposable
     }
 
     /// <summary>
-    /// TELEMETRY_RATE, qwark revision 1.32: how often the console sends telemetry, 30, 60 or 120 Hz.
+    /// TELEMETRY_RATE, qwark revision 1.32: how often the console sends telemetry, 30, 60 or 120 Hz,
+    /// or 15 Hz from build 62 (<see cref="SessionInfo.ModuleTakesTelemetryRate"/>).
     /// Console-wide (<c>telemetry.hz</c>), so every client connected gets the new rate, and read back
     /// from <see cref="SessionInfo.TelemetryHz"/>. Send it only while
     /// <see cref="SessionInfo.HasTelemetryRate"/> is set: an older module answers UNKNOWN_OP. Any

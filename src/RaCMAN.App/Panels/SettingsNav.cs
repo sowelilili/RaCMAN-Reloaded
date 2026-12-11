@@ -309,6 +309,9 @@ public sealed class InputRateMemory
     /// <summary>The rate that module last reported; 60 before any, the default since qwark revision 1.33.</summary>
     public int LastHz { get; private set; } = 60;
 
+    /// <summary>That module's build, which says whether it takes 15 Hz (qwark revision 1.37, build 62).</summary>
+    public byte LastBuild { get; private set; }
+
     /// <summary>A module with Show XMB inputs (qwark revision 1.37) has been connected to in this run.</summary>
     public bool XmbInputsSeen { get; private set; }
 
@@ -324,7 +327,11 @@ public sealed class InputRateMemory
         if (!connected || session.QwarkVersion == 0) return;
 
         Seen = session.HasTelemetryRate;
-        if (Seen) LastHz = session.TelemetryHz;
+        if (Seen)
+        {
+            LastHz = session.TelemetryHz;
+            LastBuild = session.QwarkVersion;
+        }
         XmbInputsSeen = session.HasVshPad;
         if (XmbInputsSeen && showXmbInputs is { } on) LastXmbInputs = on;
     }
@@ -355,4 +362,20 @@ public sealed class InputRateMemory
     /// <summary>The rate the dropdown shows: the console's, or with none the last one seen.</summary>
     public int Shown(SessionInfo session, bool connected) =>
         connected && session.HasTelemetryRate ? session.TelemetryHz : LastHz;
+
+    /// <summary>Every rate, lowest first, as the dropdown lists them.</summary>
+    public static IReadOnlyList<int> AllRates { get; } = SessionInfo.TelemetryRates.Order().ToArray();
+
+    private static readonly IReadOnlyList<int> RatesBefore15 = AllRates.Where(hz => hz != 15).ToArray();
+
+    /// <summary>
+    /// The rates the dropdown offers, lowest first: 15 Hz only to a module that takes it (build 62,
+    /// qwark revision 1.37; an older one refuses it with BAD_ARG and no bit says so), judged by the
+    /// live module, or with none by the last one seen.
+    /// </summary>
+    public IReadOnlyList<int> Offered(SessionInfo session, bool connected)
+    {
+        byte build = connected && session.QwarkVersion != 0 ? session.QwarkVersion : LastBuild;
+        return SessionInfo.ModuleTakesTelemetryRate(15, build) ? AllRates : RatesBefore15;
+    }
 }

@@ -662,7 +662,15 @@ public static class SettingsPanel
 
     // ---------------------------------------------------------------- Console: qwark
 
-    private static readonly string[] InputRates = SessionInfo.TelemetryRates.Select(hz => $"{hz} Hz").ToArray();
+    private static readonly Dictionary<IReadOnlyList<int>, string[]> InputRateLabels = new();
+
+    /// <summary>The dropdown's items for one of <see cref="InputRateMemory.Offered"/>'s lists, made once each.</summary>
+    private static string[] InputRateItems(IReadOnlyList<int> rates)
+    {
+        if (!InputRateLabels.TryGetValue(rates, out var items))
+            InputRateLabels[rates] = items = rates.Select(hz => $"{hz} Hz").ToArray();
+        return items;
+    }
 
     public const string InputDisplayRateTooltip =
         "How often your console sends the controller and the rest of the live state to RaCMAN. Higher "
@@ -674,7 +682,8 @@ public static class SettingsPanel
     {
         >= 120 => "smoothest input display, the most network traffic",
         >= 60 => "smoother input display",
-        _ => "the least network traffic",
+        >= 30 => "less network traffic",
+        _ => "lightest on your console, choppiest input display",
     };
 
     /// <summary>
@@ -689,10 +698,11 @@ public static class SettingsPanel
         Label(SettingsLayout.Label(SettingRow.InputDisplayRate), tooltip);
 
         int shown = InputRate.Shown(state.Session, state.Connected);
-        int index = Math.Max(0, SessionInfo.TelemetryRates.ToList().IndexOf(shown));
+        var rates = InputRate.Offered(state.Session, state.Connected);
+        int index = Math.Max(0, rates.ToList().IndexOf(shown));
 
         ImGui.BeginDisabled(!enabled);
-        if (Ui.Dropdown("##input-rate", InputRates, ref index)) SetInputRate(state, SessionInfo.TelemetryRates[index]);
+        if (Ui.Dropdown("##input-rate", InputRateItems(rates), ref index)) SetInputRate(state, rates[index]);
         ImGui.EndDisabled();
 
         ControlTooltip(tooltip);
